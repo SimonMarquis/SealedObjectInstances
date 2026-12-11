@@ -14,16 +14,10 @@
  * limitations under the License.
  */
 import org.gradle.api.attributes.java.TargetJvmVersion
-import org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
-import org.gradle.api.tasks.testing.logging.TestLogEvent.FAILED
-import org.gradle.api.tasks.testing.logging.TestLogEvent.PASSED
-import org.gradle.api.tasks.testing.logging.TestLogEvent.SKIPPED
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
 import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
 
 plugins {
-    alias(libs.plugins.jvm)
-    alias(libs.plugins.ksp)
+    id("kotlin-jvm")
     alias(libs.plugins.dokka)
     alias(libs.plugins.dokka.javadoc)
     alias(libs.plugins.nmcp)
@@ -32,22 +26,7 @@ plugins {
     signing
 }
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_11
-    targetCompatibility = JavaVersion.VERSION_11
-}
-
 kotlin {
-    sourceSets.main {
-        kotlin.srcDir("build/generated/ksp/main/kotlin")
-    }
-    sourceSets.test {
-        kotlin.srcDir("build/generated/ksp/test/kotlin")
-    }
-    compilerOptions {
-        allWarningsAsErrors = true
-        jvmTarget = JVM_11
-    }
     @OptIn(ExperimentalAbiValidation::class)
     abiValidation()
 }
@@ -62,16 +41,6 @@ configurations.named("testCompileClasspath") {
 }
 configurations.named("testRuntimeClasspath") {
     attributes.attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 17)
-}
-
-tasks.test {
-    useJUnitPlatform()
-    testLogging {
-        events = setOf(SKIPPED, PASSED, FAILED)
-        showExceptions = true
-        showStackTraces = true
-        exceptionFormat = FULL
-    }
 }
 
 val sourcesJar = tasks.register("sourcesJar", Jar::class) {

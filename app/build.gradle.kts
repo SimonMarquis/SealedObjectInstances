@@ -13,43 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
-import org.gradle.api.tasks.testing.logging.TestLogEvent.FAILED
-import org.gradle.api.tasks.testing.logging.TestLogEvent.PASSED
-import org.gradle.api.tasks.testing.logging.TestLogEvent.SKIPPED
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
-
 plugins {
-    alias(libs.plugins.jvm)
-    alias(libs.plugins.ksp)
-}
-
-java {
-    sourceCompatibility = JavaVersion.VERSION_11
-    targetCompatibility = JavaVersion.VERSION_11
-}
-
-kotlin {
-    sourceSets.main {
-        kotlin.srcDir("build/generated/ksp/main/kotlin")
-    }
-    sourceSets.test {
-        kotlin.srcDir("build/generated/ksp/test/kotlin")
-    }
-    compilerOptions {
-        allWarningsAsErrors = true
-        jvmTarget = JVM_11
-    }
-}
-
-tasks.test {
-    useJUnitPlatform()
-    testLogging {
-        events = setOf(SKIPPED, PASSED, FAILED)
-        showExceptions = true
-        showStackTraces = true
-        exceptionFormat = FULL
-    }
+    id("kotlin-jvm")
 }
 
 dependencies {
