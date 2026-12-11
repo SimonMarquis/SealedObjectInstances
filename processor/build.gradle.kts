@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import org.gradle.api.attributes.java.TargetJvmVersion
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
 import org.gradle.api.tasks.testing.logging.TestLogEvent.FAILED
 import org.gradle.api.tasks.testing.logging.TestLogEvent.PASSED
@@ -49,6 +50,18 @@ kotlin {
     }
     @OptIn(ExperimentalAbiValidation::class)
     abiValidation()
+}
+
+/*
+ * kotlin-compile-testing (test dependency) publishes JVM 17+ variants since 0.15.0.
+ * Keep the library itself at JVM 11 for consumers, but let the test classpaths
+ * resolve the 17+ test dependency.
+ */
+configurations.named("testCompileClasspath") {
+    attributes.attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 17)
+}
+configurations.named("testRuntimeClasspath") {
+    attributes.attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 17)
 }
 
 tasks.test {

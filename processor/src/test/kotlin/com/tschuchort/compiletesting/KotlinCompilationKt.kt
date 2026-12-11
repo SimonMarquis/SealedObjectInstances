@@ -25,7 +25,7 @@ fun compile(
     configure: KotlinCompilation.() -> Unit = {},
 ): JvmCompilationResult = KotlinCompilation().apply {
     sources = source.asList()
-    languageVersion = "2.0"
+    languageVersion = "2.5"
     inheritClassPath = true
     correctErrorTypes = true
     verbose = true
