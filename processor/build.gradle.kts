@@ -147,8 +147,11 @@ nmcpAggregation {
 
 val isSnapshotVersion = version.toString().endsWith("-SNAPSHOT")
 tasks.publish.configure {
-    if (isSnapshotVersion) dependsOn("publishAggregationToCentralSnapshots")
-    else dependsOn("publishAggregationToCentralPortal")
+    if (isSnapshotVersion) {
+        dependsOn("publishAggregationToCentralSnapshots")
+    } else {
+        dependsOn("publishAggregationToCentralPortal")
+    }
 }
 
 dependencies {

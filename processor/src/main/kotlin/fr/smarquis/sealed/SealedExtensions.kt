@@ -27,6 +27,7 @@ private tailrec fun KSClassDeclaration.recursiveSealedObjectInstances(
     acc: Set<KSClassDeclaration> = emptySet(),
 ): Set<KSClassDeclaration> = when {
     sealedSubclasses.isEmpty() -> acc
+
     else -> recursiveSealedObjectInstances(
         acc = acc + sealedSubclasses.filter { it.classKind == ClassKind.OBJECT },
         sealedSubclasses = sealedSubclasses.flatMap { it.getSealedSubclasses() },
@@ -35,6 +36,7 @@ private tailrec fun KSClassDeclaration.recursiveSealedObjectInstances(
 //endregion
 
 //region Reflect
+
 /**
  * This method expects having access to `org.jetbrains.kotlin:kotlin-reflect`.
  * @return the [Set] of [T] instances through reflection.
@@ -46,6 +48,7 @@ private tailrec fun <T : Any> KClass<T>.recursiveSealedObjectInstances(
     acc: Set<T> = emptySet(),
 ): Set<T> = when {
     sealedSubclasses.isEmpty() -> acc
+
     else -> recursiveSealedObjectInstances(
         acc = acc + sealedSubclasses.mapNotNull { it.objectInstance },
         sealedSubclasses = sealedSubclasses.flatMap { it.sealedSubclasses },
