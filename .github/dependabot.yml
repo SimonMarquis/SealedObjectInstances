@@ -2,19 +2,18 @@
 
 version: 2
 updates:
-  - package-ecosystem: "github-actions"
+  - package-ecosystem: github-actions
     directories:
-      - "/.github/**/*"
+      - /.github/**/*
     schedule:
-      interval: "daily"
-  - package-ecosystem: "gradle"
-    directory: "/"
+      interval: daily
+  - package-ecosystem: gradle
+    directory: /
     schedule:
-      interval: "daily"
+      interval: daily
     registries: "*"
-    labels: [ ]
+    labels: []
 registries:
   maven-google:
-    type: "maven-repository"
-    url: "https://maven.google.com"
-    replaces-base: true
+    type: maven-repository
+    url: https://maven.google.com
