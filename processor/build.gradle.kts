@@ -44,11 +44,15 @@ configurations.named("testRuntimeClasspath") {
 }
 
 val sourcesJar = tasks.register("sourcesJar", Jar::class) {
+    group = "publishing"
+    description = "A JAR containing the main sources."
     from(sourceSets.main.get().allSource)
     archiveClassifier = "sources"
 }
 
 val javadocJar = tasks.register("javadocJar", Jar::class) {
+    group = "publishing"
+    description = "A JAR containing the Javadoc."
     from(tasks.javadoc)
     archiveClassifier = "javadoc"
 }
@@ -64,11 +68,15 @@ dokka {
 }
 
 val dokkaJavadocJar = tasks.register("dokkaJavadocJar", Jar::class) {
+    group = "publishing"
+    description = "A JAR containing the Dokka-generated Javadoc."
     from(tasks.dokkaGeneratePublicationJavadoc.flatMap { it.outputDirectory })
     archiveClassifier = "javadoc"
 }
 
 val dokkaHtmlJar = tasks.register("dokkaHtmlJar", Jar::class) {
+    group = "publishing"
+    description = "A JAR containing the Dokka-generated HTML documentation."
     from(tasks.dokkaGeneratePublicationHtml.flatMap { it.outputDirectory })
     archiveClassifier = "html-docs"
 }
