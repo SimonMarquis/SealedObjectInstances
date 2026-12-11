@@ -39,7 +39,7 @@ jobs:
         run: ./gradlew build --stacktrace
       - name: Publish to MavenLocal
         if: ${{ inputs.MavenLocal }}
-        run: ./gradlew publishAllPublicationsToMavenLocalRepository
+        run: ./gradlew publishAllPublicationsToMavenLocalRepository --no-build-cache
         env:
           ORG_GRADLE_PROJECT_signingKey: ${{ secrets.GPG_KEY }}
           ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.GPG_PASSWORD }}
@@ -51,14 +51,14 @@ jobs:
           path: build/.m2/repository
       - name: Publish to GitHub
         if: ${{ inputs.GitHub }}
-        run: ./gradlew publishAllPublicationsToGitHubRepository
+        run: ./gradlew publishAllPublicationsToGitHubRepository --no-build-cache
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ORG_GRADLE_PROJECT_signingKey: ${{ secrets.GPG_KEY }}
           ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.GPG_PASSWORD }}
       - name: Publish to Central Portal
         if: ${{ inputs.CentralPortal }}
-        run: ./gradlew "$PUBLICATION_TASK"
+        run: ./gradlew "$PUBLICATION_TASK" --no-build-cache
         env:
           PUBLICATION_TASK: ${{ case(endsWith(steps.gradle-properties.outputs.version, '-SNAPSHOT'), 'publishAggregationToCentralSnapshots', 'publishAggregationToCentralPortal') }}
           CENTRAL_PORTAL_USERNAME: ${{ secrets.CENTRAL_PORTAL_USERNAME }}
