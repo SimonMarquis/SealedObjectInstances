@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test
 import java.io.File.separator
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCompilerApi::class)
 class CustomFileNameTest {
@@ -69,13 +70,13 @@ class CustomFileNameTest {
             charSequence = result.messages,
             other = """ksp${separator}sources${separator}kotlin${separator}CustomFileNameSealedClass${'$'}sealedObjectInstances.kt""",
         )
-        result.generatedFiles.single { it.name == "CustomFileNameSealedClass_sealedObjectInstancesKt.class" }
+        assertTrue(result.generatedFiles.single { it.name == "CustomFileNameSealedClass_sealedObjectInstancesKt.class" }.exists())
         /* custom_file_name.kt */
         assertContains(
             message = "custom_file_name.kt source file is generated",
             charSequence = result.messages,
             other = """ksp${separator}sources${separator}kotlin${separator}custom_file_name.kt""",
         )
-        result.generatedFiles.single { it.name == "Custom_file_nameKt.class" }
+        assertTrue(result.generatedFiles.single { it.name == "Custom_file_nameKt.class" }.exists())
     }
 }
