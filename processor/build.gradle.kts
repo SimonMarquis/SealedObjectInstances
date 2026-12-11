@@ -18,6 +18,7 @@ import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
 
 plugins {
     id("kotlin-jvm")
+    id("spotless-convention")
     alias(libs.plugins.dokka)
     alias(libs.plugins.dokka.javadoc)
     alias(libs.plugins.nmcp)
@@ -60,10 +61,10 @@ val javadocJar = tasks.register("javadocJar", Jar::class) {
 dokka {
     moduleName.set("SealedObjectInstances")
     dokkaPublications.html {
-        outputDirectory.set(rootProject.layout.buildDirectory.dir("dokka"))
+        outputDirectory.fileValue(rootDir.resolve("build/dokka"))
     }
     dokkaPublications.javadoc {
-        outputDirectory.set(rootProject.layout.buildDirectory.dir("javadoc"))
+        outputDirectory.fileValue(rootDir.resolve("build/javadoc"))
     }
 }
 
@@ -84,7 +85,7 @@ val dokkaHtmlJar = tasks.register("dokkaHtmlJar", Jar::class) {
 publishing {
     repositories {
         mavenLocal {
-            url = uri(rootProject.layout.buildDirectory.dir(".m2/repository"))
+            url = uri(rootDir.resolve("build/.m2/repository"))
         }
         maven {
             name = "GitHub"

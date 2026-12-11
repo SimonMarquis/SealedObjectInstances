@@ -15,6 +15,7 @@
  */
 plugins {
     id("kotlin-jvm")
+    id("spotless-convention")
 }
 
 dependencies {
