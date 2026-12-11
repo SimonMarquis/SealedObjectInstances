@@ -1,6 +1,6 @@
 [versions]
 junit = "5.14.5"
-dokka = "2.3.0"
+dokka = "2.3.1"
 ksp = "2.3.7"
 nmcp = "1.6.2"
 
