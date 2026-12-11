@@ -1,0 +1,103 @@
+name: 🐘 Gradle dependency signatures
+run-name: 🐘 Gradle dependency signatures [${{ inputs.ref || github.event.repository.default_branch }}]
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: PR number, branch, or url
+        required: false
+        type: string
+      task:
+        description: Gradle task path
+        default: help
+        required: false
+        type: string
+      no-dry-run:
+        description: Don't use --dry-run, to execute the task
+        required: false
+        type: boolean
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gradle-dependency-signatures:
+    if: contains(fromJson(vars.AUTHORIZED_ACTORS || '[]'), github.actor)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+          persist-credentials: false
+      - if: inputs.ref != ''
+        run: gh pr checkout "$INPUT_REF"
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+          GH_TOKEN: ${{ github.token }}
+
+      - uses: $/.github/actions/setup-java
+      - uses: $/.github/actions/setup-gradle
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: --write-verification-metadata
+        if: inputs.no-dry-run
+        run: |
+          sudo apt-get install -y xmlstarlet
+          xmlstarlet edit --inplace \
+            -N g="https://schema.gradle.org/dependency-verification" \
+            --delete 'g:verification-metadata/g:configuration/g:ignored-keys' \
+            --delete 'g:verification-metadata/g:components/*' \
+            gradle/verification-metadata.xml
+
+          ./gradlew "$TASK" --write-verification-metadata pgp,sha256 --export-keys
+        env:
+          TASK: ${{ inputs.task }}
+
+      - name: --write-verification-metadata --dry-run
+        if: ${{ !inputs.no-dry-run }}
+        run: |
+          ./gradlew "$TASK" --write-verification-metadata pgp,sha256 --export-keys --dry-run
+          mv gradle/verification-metadata.dryrun.xml gradle/verification-metadata.xml
+          mv gradle/verification-keyring.dryrun.keys gradle/verification-keyring.keys
+        env:
+          TASK: ${{ inputs.task }}
+
+      - uses: SimonMarquis/setup-github-app-as-bot@v1
+        with:
+          client-id: ${{ vars.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - run: |
+          # Remove unnecessary version attributes from trusted-key entries
+          sed -i 's/<trusted-key\(.*\) version="[^"]*"/<trusted-key\1/g' gradle/verification-metadata.xml
+
+          if ! git diff --quiet --exit-code -- 'gradle/verification-keyring.keys' 'gradle/verification-metadata.xml';
+          then
+            git commit -m "🤖 Update Gradle dependency signatures" -- 'gradle/verification-keyring.keys' 'gradle/verification-metadata.xml'
+            git show --oneline --stat
+
+            if [[ -z "${INPUT_REF}" ]]; then
+              new_pr_branch="gradle-dependency-signatures/$GITHUB_RUN_ID-$GITHUB_RUN_NUMBER"
+              git switch --create "$new_pr_branch"
+              git push origin "$new_pr_branch"
+              gh pr create \
+                --title "🤖 Update Gradle dependency signatures" --fill \
+                --base "$GITHUB_REF_NAME" --head "$new_pr_branch" \
+                --assignee "$GITHUB_TRIGGERING_ACTOR"
+            else
+              git push
+            fi
+            echo "::notice::UPDATED"
+          else
+            echo "::notice::UP-TO-DATE"
+          fi
+        env:
+          INPUT_REF: ${{ inputs.ref }}

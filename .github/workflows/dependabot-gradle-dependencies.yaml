@@ -1,0 +1,91 @@
+name: 🤖 Dependabot Gradle dependencies
+on:
+  pull_request:
+    paths:
+      - '**.gradle.kts'
+      - '**/*.versions.toml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.label || github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependabot-gradle-dependencies:
+    runs-on: ubuntu-latest
+    if: >- # zizmor: ignore[bot-conditions] -- dual check
+      github.actor == 'dependabot[bot]' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.repository == github.event.pull_request.head.repo.full_name &&
+      startsWith(github.head_ref, 'dependabot/gradle/')
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+          ref: ${{ github.head_ref }}
+          persist-credentials: false
+      - uses: $/.github/actions/setup-java
+      - uses: $/.github/actions/setup-gradle
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - id: setup-bot
+        uses: SimonMarquis/setup-github-app-as-bot@v1
+        with:
+          client-id: ${{ vars.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - id: gradle-signature-verification
+        run: |
+          sudo apt-get install -y xmlstarlet
+          xmlstarlet edit --inplace \
+            -N g="https://schema.gradle.org/dependency-verification" \
+            --delete 'g:verification-metadata/g:configuration/g:ignored-keys' \
+            --delete 'g:verification-metadata/g:components/*' \
+            gradle/verification-metadata.xml
+
+          ./gradlew help --write-verification-metadata pgp,sha256 --export-keys
+
+          # Remove unnecessary version attributes from trusted-key entries
+          sed -i 's/<trusted-key\(.*\) version="[^"]*"/<trusted-key\1/g' gradle/verification-metadata.xml
+
+          if ! git diff --quiet --exit-code -- 'gradle/verification-keyring.keys' 'gradle/verification-metadata.xml';
+          then
+            git commit -m "🤖 Update Gradle dependency signatures" -m "[dependabot skip]" -- 'gradle/verification-keyring.keys' 'gradle/verification-metadata.xml'
+            git show --oneline --stat
+
+            echo "::notice::UPDATED"
+            echo "dirty=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::UP-TO-DATE"
+          fi
+
+      - name: Disable auto-merge for this PR
+        if: steps.gradle-signature-verification.outputs.dirty == 'true'
+        run: gh pr merge --disable-auto "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+
+      - id: gradle-dependency-lock-state
+        run: |
+          ./gradlew dependencyLockState --write-locks > /dev/null
+
+          if ! git diff --quiet --exit-code -- ':(glob)**/*gradle.lockfile';
+          then
+            git commit -m "🤖 Update Gradle dependency lock state" -m "[dependabot skip]" -- ':(glob)**/*gradle.lockfile'
+            git show --oneline --stat
+
+            echo "::notice::UPDATED"
+            echo "dirty=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::UP-TO-DATE"
+          fi
+
+      - name: Update the PR with new commits
+        if: ${{ !cancelled() && contains(steps.*.outputs.dirty, 'true') }}
+        run: git push
+ 
