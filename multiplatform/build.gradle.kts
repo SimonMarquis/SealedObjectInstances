@@ -16,6 +16,7 @@
 plugins {
     kotlin("multiplatform")
     alias(libs.plugins.ksp)
+    id("spotless-convention")
 }
 kotlin {
     jvm()

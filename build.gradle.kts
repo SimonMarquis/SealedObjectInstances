@@ -13,39 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import com.diffplug.gradle.spotless.SpotlessExtension
-import com.diffplug.gradle.spotless.SpotlessPlugin
-import com.diffplug.spotless.LineEnding.GIT_ATTRIBUTES_FAST_ALLSAME
-
 plugins {
+    id("spotless-convention")
     alias(libs.plugins.jvm) apply false
     alias(libs.plugins.ksp) apply false
-    alias(libs.plugins.spotless) apply false
-}
-
-allprojects {
-    if (providers.gradleProperty("spotless").map(String::toBoolean).orNull != true) return@allprojects
-    apply<SpotlessPlugin>()
-    extensions.configure<SpotlessExtension> {
-        val licenseHeader = rootProject.file("spotless/spotless.kt")
-        lineEndings = GIT_ATTRIBUTES_FAST_ALLSAME
-        format("misc") {
-            target("*.md", ".gitignore")
-            endWithNewline()
-        }
-        kotlin {
-            target("src/**/*.kt")
-            ktlint()
-            trimTrailingWhitespace()
-            endWithNewline()
-            licenseHeaderFile(licenseHeader)
-            targetExclude("spotless/*.kt")
-        }
-        kotlinGradle {
-            ktlint()
-            trimTrailingWhitespace()
-            endWithNewline()
-            licenseHeaderFile(licenseHeader, "(import|plugins|buildscript|dependencies|pluginManagement|rootProject|@Suppress)")
-        }
-    }
 }

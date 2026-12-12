@@ -1,23 +1,27 @@
 [versions]
 junit = "5.14.5"
 dokka = "2.3.1"
+kotlin = "2.5.0"
 ksp = "2.3.15"
 nmcp = "1.6.2"
+spotless = "8.12.0"
 
 [libraries]
 junit-api = { module = "org.junit.jupiter:junit-jupiter-api", version.ref = "junit" }
 junit-runtime = { module = "org.junit.jupiter:junit-jupiter-engine", version.ref = "junit" }
 # https://github.com/ZacSweers/kotlin-compile-testing
 kotlin-compileTestingKsp = "dev.zacsweers.kctfork:ksp:0.16.0"
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test" }
 ksp-api = { module = "com.google.devtools.ksp:symbol-processing-api", version.ref = "ksp" }
+ksp-gradle-plugin = { module = "com.google.devtools.ksp:com.google.devtools.ksp.gradle.plugin", version.ref = "ksp" }
+spotless-plugin-gradle = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }
 
 [plugins]
 dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
 dokka-javadoc = { id = "org.jetbrains.dokka-javadoc", version.ref = "dokka" }
-jvm = "org.jetbrains.kotlin.jvm:2.5.0"
+jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 nmcp = { id = "com.gradleup.nmcp", version.ref = "nmcp" }
 nmcp-aggregation = { id = "com.gradleup.nmcp.aggregation", version.ref = "nmcp" }
-spotless = "com.diffplug.spotless:8.12.0"

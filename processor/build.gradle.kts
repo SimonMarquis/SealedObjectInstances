@@ -14,16 +14,11 @@
  * limitations under the License.
  */
 import org.gradle.api.attributes.java.TargetJvmVersion
-import org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
-import org.gradle.api.tasks.testing.logging.TestLogEvent.FAILED
-import org.gradle.api.tasks.testing.logging.TestLogEvent.PASSED
-import org.gradle.api.tasks.testing.logging.TestLogEvent.SKIPPED
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
 import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
 
 plugins {
-    alias(libs.plugins.jvm)
-    alias(libs.plugins.ksp)
+    id("kotlin-jvm")
+    id("spotless-convention")
     alias(libs.plugins.dokka)
     alias(libs.plugins.dokka.javadoc)
     alias(libs.plugins.nmcp)
@@ -32,22 +27,7 @@ plugins {
     signing
 }
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_11
-    targetCompatibility = JavaVersion.VERSION_11
-}
-
 kotlin {
-    sourceSets.main {
-        kotlin.srcDir("build/generated/ksp/main/kotlin")
-    }
-    sourceSets.test {
-        kotlin.srcDir("build/generated/ksp/test/kotlin")
-    }
-    compilerOptions {
-        allWarningsAsErrors = true
-        jvmTarget = JVM_11
-    }
     @OptIn(ExperimentalAbiValidation::class)
     abiValidation()
 }
@@ -64,22 +44,16 @@ configurations.named("testRuntimeClasspath") {
     attributes.attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 17)
 }
 
-tasks.test {
-    useJUnitPlatform()
-    testLogging {
-        events = setOf(SKIPPED, PASSED, FAILED)
-        showExceptions = true
-        showStackTraces = true
-        exceptionFormat = FULL
-    }
-}
-
 val sourcesJar = tasks.register("sourcesJar", Jar::class) {
+    group = "publishing"
+    description = "A JAR containing the main sources."
     from(sourceSets.main.get().allSource)
     archiveClassifier = "sources"
 }
 
 val javadocJar = tasks.register("javadocJar", Jar::class) {
+    group = "publishing"
+    description = "A JAR containing the Javadoc."
     from(tasks.javadoc)
     archiveClassifier = "javadoc"
 }
@@ -87,19 +61,23 @@ val javadocJar = tasks.register("javadocJar", Jar::class) {
 dokka {
     moduleName.set("SealedObjectInstances")
     dokkaPublications.html {
-        outputDirectory.set(rootProject.layout.buildDirectory.dir("dokka"))
+        outputDirectory.fileValue(rootDir.resolve("build/dokka"))
     }
     dokkaPublications.javadoc {
-        outputDirectory.set(rootProject.layout.buildDirectory.dir("javadoc"))
+        outputDirectory.fileValue(rootDir.resolve("build/javadoc"))
     }
 }
 
 val dokkaJavadocJar = tasks.register("dokkaJavadocJar", Jar::class) {
+    group = "publishing"
+    description = "A JAR containing the Dokka-generated Javadoc."
     from(tasks.dokkaGeneratePublicationJavadoc.flatMap { it.outputDirectory })
     archiveClassifier = "javadoc"
 }
 
 val dokkaHtmlJar = tasks.register("dokkaHtmlJar", Jar::class) {
+    group = "publishing"
+    description = "A JAR containing the Dokka-generated HTML documentation."
     from(tasks.dokkaGeneratePublicationHtml.flatMap { it.outputDirectory })
     archiveClassifier = "html-docs"
 }
@@ -107,7 +85,7 @@ val dokkaHtmlJar = tasks.register("dokkaHtmlJar", Jar::class) {
 publishing {
     repositories {
         mavenLocal {
-            url = uri(rootProject.layout.buildDirectory.dir(".m2/repository"))
+            url = uri(rootDir.resolve("build/.m2/repository"))
         }
         maven {
             name = "GitHub"
@@ -169,8 +147,11 @@ nmcpAggregation {
 
 val isSnapshotVersion = version.toString().endsWith("-SNAPSHOT")
 tasks.publish.configure {
-    if (isSnapshotVersion) dependsOn("publishAggregationToCentralSnapshots")
-    else dependsOn("publishAggregationToCentralPortal")
+    if (isSnapshotVersion) {
+        dependsOn("publishAggregationToCentralSnapshots")
+    } else {
+        dependsOn("publishAggregationToCentralPortal")
+    }
 }
 
 dependencies {

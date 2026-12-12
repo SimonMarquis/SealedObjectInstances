@@ -63,7 +63,9 @@ internal class SealedObjectInstancesProcessor(private val environment: SymbolPro
      */
     private fun KSClassDeclaration.sealedClass() = when {
         SEALED in modifiers -> this
+
         isCompanionObject -> parentDeclaration as KSClassDeclaration
+
         else -> environment.logger.error(
             message = "Failed to find a corresponding sealed class!",
             symbol = this,
@@ -165,6 +167,7 @@ internal class SealedObjectInstancesProcessor(private val environment: SymbolPro
         annotation: SealedObjectInstances,
     ): Visibility = when (val visibility = annotation.visibility) {
         Public, Internal, Private -> visibility
+
         Unspecified -> when (getVisibility()) {
             PUBLIC -> Public
             PROTECTED, INTERNAL, LOCAL, JAVA_PACKAGE -> Internal
