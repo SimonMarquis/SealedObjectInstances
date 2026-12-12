@@ -47,7 +47,7 @@ configurations.named("testRuntimeClasspath") {
 val sourcesJar = tasks.register("sourcesJar", Jar::class) {
     group = "publishing"
     description = "A JAR containing the main sources."
-    from(sourceSets.main.get().allSource)
+    from(sourceSets.main.map { it.allSource })
     archiveClassifier = "sources"
 }
 
