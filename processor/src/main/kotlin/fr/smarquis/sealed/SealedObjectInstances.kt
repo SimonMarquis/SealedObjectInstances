@@ -47,6 +47,10 @@ annotation class SealedObjectInstances(
      * Add return type to the generated method.
      */
     val returnType: Boolean = true,
+    /**
+     * Generate the extension using the experimental Kotlin 2.5 `companion` modifier syntax. Requires the `-Xcompanion-blocks-and-extensions` compiler argument.
+     */
+    val companionExtension: Boolean = false,
 ) {
 
     enum class RawType(internal val kClass: KClass<*>, internal val builder: KFunction1<kotlin.Array<out Any>, Any>) {
@@ -68,6 +72,7 @@ internal data class SealedObjectInstancesDataClass(
     val visibility: SealedObjectInstances.Visibility,
     val fileName: String,
     val returnType: Boolean,
+    val companionExtension: Boolean,
 ) {
     companion object {
         internal fun SealedObjectInstances.toDataClass() = SealedObjectInstancesDataClass(
@@ -76,6 +81,7 @@ internal data class SealedObjectInstancesDataClass(
             visibility = visibility,
             fileName = fileName,
             returnType = returnType,
+            companionExtension = companionExtension,
         )
     }
 }

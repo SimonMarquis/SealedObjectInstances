@@ -128,8 +128,6 @@ internal class SealedObjectInstancesProcessor(private val environment: SymbolPro
     private fun OutputStreamWriter.appendMethod(sealed: KSClassDeclaration, annotation: SealedObjectInstances) {
         val visibility = sealed.getVisibility(annotation)
         val sealedClassName = sealed.qualifiedName!!.asString()
-        val genericReceiverType = sealed.genericsReceiverTypes().orEmpty()
-        val receiverType = "${KClass::class.qualifiedName}<$sealedClassName$genericReceiverType>"
         val methodName = annotation.name.takeUnless(String::isEmpty)
         val rawClassName = annotation.rawType.kClass.qualifiedName
         val genericReturnType = sealed.genericsReturnTypes().orEmpty()
@@ -140,18 +138,30 @@ internal class SealedObjectInstancesProcessor(private val environment: SymbolPro
             postfix = ")",
         ) { it.qualifiedName!!.asString() }
 
+        val companion = sealed.companionOrNull()
+        val companionVisibility = companion?.let { maxOf(visibility, it.getVisibility(annotation)) } ?: visibility
+        if (annotation.companionExtension) {
+            // language=kotlin ~ Companion extension (experimental syntax, requires -Xcompanion-blocks-and-extensions)
+            """
+            /** @return [$rawClassName] of sealed object instances of type [$sealedClassName]. */
+            ${companionVisibility.modifier()} companion fun $sealedClassName.$methodName()$returnType = $collectionBuilder
+            """.trimIndent().let(::appendLine)
+            return
+        }
+
+        val genericReceiverType = sealed.genericsReceiverTypes().orEmpty()
+        val receiverType = "${KClass::class.qualifiedName}<$sealedClassName$genericReceiverType>"
         // language=kotlin ~ Extension on the KClass
         """
         /** @return [$rawClassName] of sealed object instances of type [$sealedClassName]. */
         ${visibility.modifier()} fun $receiverType.$methodName()$returnType = $collectionBuilder
         """.trimIndent().let(::appendLine)
 
-        sealed.companionOrNull()?.let {
-            val companionVisibility = maxOf(visibility, it.getVisibility(annotation))
+        if (companion != null) {
             // language=kotlin ~ Extension on the companion object
             """
             /** @return [$rawClassName] of sealed object instances of type [$sealedClassName]. */
-            ${companionVisibility.modifier()} fun $sealedClassName.$it.$methodName()$returnType = $sealedClassName::class.$methodName()
+            ${companionVisibility.modifier()} fun $sealedClassName.$companion.$methodName()$returnType = $sealedClassName::class.$methodName()
             """.trimIndent().let(::appendLine)
         }
     }

@@ -29,6 +29,7 @@ fun compile(
     inheritClassPath = true
     correctErrorTypes = true
     verbose = true
+    kotlincArguments += "-Xcompanion-blocks-and-extensions"
     configureKsp {
         withCompilation = true
         symbolProcessorProviders += SealedObjectInstancesProcessorProvider()
