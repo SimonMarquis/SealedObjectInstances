@@ -51,13 +51,6 @@ val sourcesJar = tasks.register("sourcesJar", Jar::class) {
     archiveClassifier = "sources"
 }
 
-val javadocJar = tasks.register("javadocJar", Jar::class) {
-    group = "publishing"
-    description = "A JAR containing the Javadoc."
-    from(tasks.javadoc)
-    archiveClassifier = "javadoc"
-}
-
 dokka {
     moduleName.set("SealedObjectInstances")
     dokkaPublications.html {
