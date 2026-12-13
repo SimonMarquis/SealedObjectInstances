@@ -171,6 +171,33 @@ fun KClass<FeatureFlag>.sealedObjectInstances(): Set<FeatureFlag>
 fun KClass<FeatureFlag>.values(): Array<FeatureFlag>
 ```
 
+## Kotlin 2.5 companion extensions and blocks
+
+Kotlin 2.5.0 introduces experimental [companion extensions and blocks](https://kotlinlang.org/docs/whatsnew25.html#companion-extensions-and-blocks).
+
+Both syntaxes are gated behind the `-Xcompanion-blocks-and-extensions` free compiler argument:
+
+```kotlin
+kotlin {
+    compilerOptions {
+        freeCompilerArgs.add("-Xcompanion-blocks-and-extensions")
+    }
+}
+```
+
+Setting `companionExtension = true` generates the extension using the `companion` modifier syntax:
+
+```kotlin
+@SealedObjectInstances(companionExtension = true)
+sealed class FeatureFlag { /*...*/ }
+```
+
+This code will produce this extension:
+
+```kotlin
+companion fun FeatureFlag.sealedObjectInstances(): Set<FeatureFlag>
+```
+
 ## Known issues
 
 - Having multiple sealed classes/interfaces with the same name in the same package is currently not supported, and the KSP will fail. But this can be avoided by providing a custom generated `fileName` on the `SealedObjectInstances` annotation.

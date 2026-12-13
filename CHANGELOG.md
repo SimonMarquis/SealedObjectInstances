@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- 
+- ✨ Support Kotlin 2.5 [companion extensions and blocks](https://kotlinlang.org/docs/whatsnew25.html#companion-extensions-and-blocks) (experimental, `-Xcompanion-blocks-and-extensions`) in https://github.com/SimonMarquis/SealedObjectInstances/pull/588; generated code is unchanged unless the new `companionExtension` parameter opts in
 
 ## [1.10.0]
 
