@@ -148,6 +148,7 @@ tasks.publish.configure {
 }
 
 dependencies {
+    nmcpAggregation(project)
     compileOnly(libs.ksp.api)
     compileOnly(libs.kotlin.reflect)
     kspTest(projects.processor)

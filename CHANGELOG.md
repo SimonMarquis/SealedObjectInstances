@@ -2,7 +2,14 @@
 
 ## [Unreleased]
 
+- 
+
+## [1.11.0]
+
+_2026-12-13_
+
 - ✨ Support Kotlin 2.5 [companion extensions and blocks](https://kotlinlang.org/docs/whatsnew25.html#companion-extensions-and-blocks) (experimental, `-Xcompanion-blocks-and-extensions`) in https://github.com/SimonMarquis/SealedObjectInstances/pull/588; generated code is unchanged unless the new `companionExtension` parameter opts in
+- 🆕 Build against Kotlin 2.5.0 and KSP 2.3.15
 
 ## [1.10.0]
 
@@ -128,7 +135,8 @@ _2022-08-22_
 
 > **Note** 🎉 Initial release
 
-[Unreleased]: https://github.com/SimonMarquis/SealedObjectInstances/compare/1.10.0...HEAD
+[Unreleased]: https://github.com/SimonMarquis/SealedObjectInstances/compare/1.11.0...HEAD
+[1.11.0]: https://github.com/SimonMarquis/SealedObjectInstances/releases/tag/1.11.0
 [1.10.0]: https://github.com/SimonMarquis/SealedObjectInstances/releases/tag/1.10.0
 [1.9.0]: https://github.com/SimonMarquis/SealedObjectInstances/releases/tag/1.9.0
 [1.8.0]: https://github.com/SimonMarquis/SealedObjectInstances/releases/tag/1.8.0
