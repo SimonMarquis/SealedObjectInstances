@@ -18,9 +18,9 @@ plugins {
 }
 
 dependencies {
-    compileOnly(plugin(libs.plugins.kotlin.jvm))
-    compileOnly(plugin(libs.plugins.ksp))
-    compileOnly(plugin(libs.plugins.spotless))
+    implementation(plugin(libs.plugins.jvm))
+    implementation(plugin(libs.plugins.ksp))
+    implementation(plugin(libs.plugins.spotless))
 }
 
 private fun DependencyHandlerScope.plugin(plugin: Provider<PluginDependency>) = plugin.map {
