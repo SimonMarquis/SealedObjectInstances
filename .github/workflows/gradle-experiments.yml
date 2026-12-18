@@ -22,38 +22,38 @@ jobs:
       matrix:
         experiment: [1, 2, 3]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: $/.github/actions/setup-java
       - name: Download latest version of the validation scripts
-        uses: gradle/develocity-build-validation-scripts/.github/actions/gradle/download@9209eeb4178f651bf83f780b8366d7c624050043 # v2.9.0
+        uses: gradle/develocity-build-validation-scripts/.github/actions/gradle/download@v2.9.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
       - name: Run experiment 1
         if: matrix.experiment == 1
-        uses: gradle/develocity-build-validation-scripts/.github/actions/gradle/experiment-1@9209eeb4178f651bf83f780b8366d7c624050043 # v2.9.0
+        uses: gradle/develocity-build-validation-scripts/.github/actions/gradle/experiment-1@v2.9.0
         with:
           gitRepo: ${{ env.GIT_REPO }}
           tasks: ${{ env.TASKS }}
           develocityUrl: ${{ env.DEVELOCITY_URL }}
       - name: Run experiment 2
         if: matrix.experiment == 2
-        uses: gradle/develocity-build-validation-scripts/.github/actions/gradle/experiment-2@9209eeb4178f651bf83f780b8366d7c624050043 # v2.9.0
+        uses: gradle/develocity-build-validation-scripts/.github/actions/gradle/experiment-2@v2.9.0
         with:
           gitRepo: ${{ env.GIT_REPO }}
           tasks: ${{ env.TASKS }}
           develocityUrl: ${{ env.DEVELOCITY_URL }}
       - name: Run experiment 3
         if: matrix.experiment == 3
-        uses: gradle/develocity-build-validation-scripts/.github/actions/gradle/experiment-3@9209eeb4178f651bf83f780b8366d7c624050043 # v2.9.0
+        uses: gradle/develocity-build-validation-scripts/.github/actions/gradle/experiment-3@v2.9.0
         with:
           gitRepo: ${{ env.GIT_REPO }}
           tasks: ${{ env.TASKS }}
           develocityUrl: ${{ env.DEVELOCITY_URL }}
       - name: Upload build reports
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: "build-cache-compatibility-reports-${{ matrix.experiment }}"
           path: |
@@ -63,17 +63,17 @@ jobs:
   build-configuration-compatibility:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: $/.github/actions/setup-java
       - name: Run configuration cache experiment
-        uses: gradle/develocity-build-validation-scripts/.github/actions/gradle/experiment-config-cache@9209eeb4178f651bf83f780b8366d7c624050043 # v2.9.0
+        uses: gradle/develocity-build-validation-scripts/.github/actions/gradle/experiment-config-cache@v2.9.0
         with:
           tasks: ${{ env.TASKS }}
       - name: Upload build reports
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: build-configuration-compatibility-reports
           path: |

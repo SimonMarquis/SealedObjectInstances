@@ -16,7 +16,7 @@ jobs:
     name: Build → Test → Report
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: $/.github/actions/setup-java
@@ -26,19 +26,19 @@ jobs:
       - name: Build
         run: ./gradlew build --stacktrace
       - name: Upload test results
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: test-results
           path: "**/build/test-results/**/TEST-*.xml"
       - name: Upload test reports
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: test-reports
           path: processor/build/reports/tests/test
       - name: Build Maven artifact
         run: ./gradlew publishAllPublicationsToMavenLocalRepository --stacktrace
       - name: Upload Maven artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: maven
           path: build/.m2/repository

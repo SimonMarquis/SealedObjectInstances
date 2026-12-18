@@ -20,7 +20,7 @@ jobs:
       github.repository == github.event.pull_request.head.repo.full_name &&
       startsWith(github.head_ref, 'renovate-self-hosted/')
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           lfs: true
           ref: ${{ github.head_ref }}
