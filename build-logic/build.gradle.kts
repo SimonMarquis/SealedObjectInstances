@@ -18,7 +18,11 @@ plugins {
 }
 
 dependencies {
-    implementation(libs.kotlin.gradle.plugin)
-    implementation(libs.ksp.gradle.plugin)
-    implementation(libs.spotless.plugin.gradle)
+    implementation(plugin(libs.plugins.jvm))
+    implementation(plugin(libs.plugins.ksp))
+    implementation(plugin(libs.plugins.spotless))
+}
+
+private fun DependencyHandlerScope.plugin(plugin: Provider<PluginDependency>) = plugin.map {
+    "${it.pluginId}:${it.pluginId}.gradle.plugin:${it.version.requiredVersion}"
 }
