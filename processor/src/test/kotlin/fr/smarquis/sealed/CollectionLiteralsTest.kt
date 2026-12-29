@@ -201,4 +201,35 @@ class CollectionLiteralsTest {
             other = "Cannot omit [returnType] when [collectionLiteral] is enabled for [Set]",
         )
     }
+
+    @Test
+    fun `collection literal works with generic sealed class`() {
+        val source = SourceFile.kotlin(
+            name = "MyGenericSealed.kt",
+            contents = """
+                |import fr.smarquis.sealed.SealedObjectInstances
+                |
+                |@SealedObjectInstances(collectionLiteral = true)
+                |sealed class MyGenericSealed<out T : Number> {
+                |    data object IntInstance : MyGenericSealed<Int>()
+                |    data object LongInstance : MyGenericSealed<Long>()
+                |}
+            """.trimMargin(),
+        )
+        val main = SourceFile.kotlin(
+            name = "Main.kt",
+            contents = """
+                |fun main() {
+                |    val instances: Set<MyGenericSealed<Number>> = MyGenericSealed::class.sealedObjectInstances()
+                |    check(instances == setOf(MyGenericSealed.IntInstance, MyGenericSealed.LongInstance))
+                |}
+            """.trimMargin(),
+        )
+
+        val result = compile(source, main) {
+            kotlincArguments += "-Xcollection-literals"
+        }
+        assertEquals(ExitCode.OK, result.exitCode, result.messages)
+        result.classLoader.loadClass("MainKt").getDeclaredMethod("main").invoke(null)
+    }
 }

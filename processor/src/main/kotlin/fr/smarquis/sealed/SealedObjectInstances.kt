@@ -53,6 +53,7 @@ annotation class SealedObjectInstances(
     val companionExtension: Boolean = false,
     /**
      * Generate the collection using the experimental Kotlin `[]` collection literal syntax. Requires the `-Xcollection-literals` compiler argument.
+     * Combining with `returnType = false` is only supported for [RawType.List], since untyped collection literals default to `List`.
      */
     val collectionLiteral: Boolean = false,
 ) {
