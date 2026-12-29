@@ -208,4 +208,15 @@ class SealedGenericsTest {
         expected = setOf(SealedMultiBoundGeneric.INSTANCE),
         actual = SealedMultiBoundGeneric::class.sealedObjectInstances() as Set<SealedMultiBoundGeneric<*>>,
     )
+
+    @SealedObjectInstances
+    sealed class SealedNestedInvariantBoundGeneric<A, B : MutableList<List<A>>> {
+        data object INSTANCE : SealedNestedInvariantBoundGeneric<Int, MutableList<List<Int>>>()
+    }
+
+    @Test
+    fun `generic with nested invariant bound referencing another type parameter`() = assertEquals(
+        expected = setOf(SealedNestedInvariantBoundGeneric.INSTANCE),
+        actual = SealedNestedInvariantBoundGeneric::class.sealedObjectInstances() as Set<SealedNestedInvariantBoundGeneric<*, *>>,
+    )
 }

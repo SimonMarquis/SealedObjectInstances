@@ -110,27 +110,39 @@ internal class SealedObjectInstancesProcessor(private val environment: SymbolPro
             )
         }
 
-    private fun Map.Entry<KSClassDeclaration, List<SealedObjectInstances>>.process() = value
-        .groupBy { it.fileName.takeUnless(String::isBlank) }
-        .forEach { (customFileName, annotations) ->
-            val packageName = key.containingFile!!.packageName.asString()
-            val fileName = customFileName ?: "${key.simpleName.asString()}\$sealedObjectInstances"
-            val omittedReturnType = ClassName(packageName, OMITTED_RETURN_TYPE_NAME)
-            val fileSpec = FileSpec.builder(
-                packageName = packageName,
-                fileName = fileName,
-            ).apply {
-                annotations.forEach { annotation ->
-                    buildFunctions(key, annotation, omittedReturnType).forEach(::addFunction)
-                }
-            }.build()
-            key.write(fileSpec, hasOmittedReturnType = annotations.any { !it.returnType })
-        }
+    private fun Map.Entry<KSClassDeclaration, List<SealedObjectInstances>>.process() {
+        val sealedInstances = key.sealedObjectInstances()
+        val companion = key.companionOrNull()
+        val packageName = key.containingFile!!.packageName.asString()
+        val omittedReturnType = ClassName(packageName, OMITTED_RETURN_TYPE_NAME)
+        value.groupBy { it.fileName.takeUnless(String::isBlank) }
+            .forEach { (customFileName, annotations) ->
+                val fileName = customFileName ?: "${key.simpleName.asString()}\$sealedObjectInstances"
+                val fileSpec = FileSpec.builder(
+                    packageName = packageName,
+                    fileName = fileName,
+                ).apply {
+                    annotations.forEach { annotation ->
+                        buildFunctions(key, sealedInstances, companion, annotation, omittedReturnType)
+                            .forEach(::addFunction)
+                    }
+                }.build()
+                key.write(
+                    fileSpec = fileSpec,
+                    sealedInstances = sealedInstances,
+                    hasOmittedReturnType = annotations.any { !it.returnType },
+                )
+            }
+    }
 
-    private fun KSClassDeclaration.write(fileSpec: FileSpec, hasOmittedReturnType: Boolean) = runCatching {
+    private fun KSClassDeclaration.write(
+        fileSpec: FileSpec,
+        sealedInstances: Set<KSClassDeclaration>,
+        hasOmittedReturnType: Boolean,
+    ) = runCatching {
         val dependencies = Dependencies(
             aggregating = true,
-            sources = sealedObjectInstances().map { it.containingFile!! }.plus(containingFile!!).toTypedArray(),
+            sources = sealedInstances.map { it.containingFile!! }.plus(containingFile!!).toTypedArray(),
         )
         if (hasOmittedReturnType) {
             val content = buildString { fileSpec.writeTo(this) }
@@ -158,6 +170,8 @@ internal class SealedObjectInstancesProcessor(private val environment: SymbolPro
 
     private fun buildFunctions(
         sealed: KSClassDeclaration,
+        sealedInstances: Set<KSClassDeclaration>,
+        companion: KSClassDeclaration?,
         annotation: SealedObjectInstances,
         omittedReturnType: ClassName,
     ): List<FunSpec> {
@@ -171,7 +185,7 @@ internal class SealedObjectInstancesProcessor(private val environment: SymbolPro
             // KotlinPoet's FunSpec always emits `: Unit` for expression bodies when no return type is set.
             omittedReturnType
         }
-        val instances = sealed.sealedObjectInstances().map { CodeBlock.of("%T", it.toClassName()) }
+        val instances = sealedInstances.map { CodeBlock.of("%T", it.toClassName()) }
         val collectionBuilder = CodeBlock.of(
             "%M(%L)",
             annotation.rawType.builderMemberName(),
@@ -183,7 +197,6 @@ internal class SealedObjectInstancesProcessor(private val environment: SymbolPro
             sealedClassName,
         )
 
-        val companion = sealed.companionOrNull()
         val companionVisibility = companion?.let { maxOf(visibility, it.getVisibility(annotation)) } ?: visibility
         if (annotation.companionExtension) {
             // Companion extension (experimental syntax, requires -Xcompanion-blocks-and-extensions)
@@ -269,7 +282,7 @@ internal class SealedObjectInstancesProcessor(private val environment: SymbolPro
                 1 -> bounds.single().toTypeName(typeParamResolver).eraseTypeParameters(typeParamNames)
                 else -> null
             }
-            if (boundType == null || boundType == STAR || boundType == ANY.copy(nullable = true)) {
+            if (boundType == null || boundType == STAR || boundType.copy(annotations = emptyList()) == ANY.copy(nullable = true)) {
                 STAR
             } else {
                 when (typeParam.variance) {
@@ -284,19 +297,26 @@ internal class SealedObjectInstancesProcessor(private val environment: SymbolPro
 
     /**
      * Replaces references to class-level type parameters (which are not in scope on the generated
-     * top-level extension function) so that the resulting bound is always denotable in Kotlin.
+     * top-level extension function) so that the resulting bound is always denotable and satisfies
+     * Kotlin's upper-bound checks.
      */
     private fun TypeName.eraseTypeParameters(typeParamNames: Set<String>): TypeName = when (this) {
         is TypeVariableName -> if (name in typeParamNames) STAR else this
 
-        is ParameterizedTypeName -> rawType.parameterizedBy(
-            typeArguments.map { arg ->
-                when {
-                    arg.containsTypeParameter(typeParamNames) -> STAR
-                    else -> arg
-                }
-            },
-        ).copy(nullable = isNullable)
+        // Direct type-variable arguments (e.g. `Comparable<T>`, `MutableList<A>`) can safely become
+        // `*`. If a class-level type parameter appears nested inside another type argument (e.g.
+        // `MutableList<List<A>>`), neither `MutableList<*>` nor `MutableList<List<*>>` is guaranteed
+        // to be both a subtype of the substituted bound and a supertype of all instances, so the
+        // entire parameter must be star-projected.
+        is ParameterizedTypeName -> if (typeArguments.any { it !is TypeVariableName && it.containsTypeParameter(typeParamNames) }) {
+            STAR
+        } else {
+            copy(
+                typeArguments = typeArguments.map { arg ->
+                    if (arg.containsTypeParameter(typeParamNames)) STAR else arg
+                },
+            )
+        }
 
         is LambdaTypeName -> if (containsTypeParameter(typeParamNames)) STAR else this
 
