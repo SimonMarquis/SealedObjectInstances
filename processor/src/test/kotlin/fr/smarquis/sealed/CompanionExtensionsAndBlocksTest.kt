@@ -91,11 +91,60 @@ class CompanionExtensionsAndBlocksTest {
         assertEquals(
             // language=kotlin
             expected = """
-                /** @return [kotlin.collections.Set] of sealed object instances of type [MySealedClass]. */
-                public companion fun MySealedClass.sealedObjectInstances(): kotlin.collections.Set<MySealedClass> = setOf(MySealedClass.Object)
+                import kotlin.collections.Set
+                import kotlin.collections.setOf
+
+                /**
+                 * @return [Set] of sealed object instances of type [MySealedClass].
+                 */
+                public companion fun MySealedClass.sealedObjectInstances(): Set<MySealedClass> = setOf(MySealedClass.Object)
 
             """.trimIndent(),
             actual = result.resolve("MySealedClass\$sealedObjectInstances.kt").readText(),
+        )
+        result.classLoader.loadClass("MainKt").getDeclaredMethod("main").invoke(null)
+    }
+
+    @Test
+    fun `companion extension works with generic sealed class`() {
+        val source = SourceFile.kotlin(
+            name = "MyGenericSealed.kt",
+            contents = """
+                |import fr.smarquis.sealed.SealedObjectInstances
+                |
+                |@SealedObjectInstances(companionExtension = true)
+                |sealed class MyGenericSealed<out T : Number> {
+                |    data object IntInstance : MyGenericSealed<Int>()
+                |    data object LongInstance : MyGenericSealed<Long>()
+                |}
+            """.trimMargin(),
+        )
+        val main = SourceFile.kotlin(
+            name = "Main.kt",
+            contents = """
+                |fun main() {
+                |    val instances: Set<MyGenericSealed<Number>> = MyGenericSealed.sealedObjectInstances()
+                |    check(instances == setOf(MyGenericSealed.IntInstance, MyGenericSealed.LongInstance))
+                |}
+            """.trimMargin(),
+        )
+
+        val result = compile(source, main)
+        assertEquals(ExitCode.OK, result.exitCode)
+        assertEquals(
+            // language=kotlin
+            expected = """
+                import kotlin.Number
+                import kotlin.collections.Set
+                import kotlin.collections.setOf
+
+                /**
+                 * @return [Set] of sealed object instances of type [MyGenericSealed].
+                 */
+                public companion fun MyGenericSealed.sealedObjectInstances(): Set<MyGenericSealed<Number>> = setOf(MyGenericSealed.IntInstance, MyGenericSealed.LongInstance)
+
+            """.trimIndent(),
+            actual = result.resolve("MyGenericSealed\$sealedObjectInstances.kt").readText(),
         )
         result.classLoader.loadClass("MainKt").getDeclaredMethod("main").invoke(null)
     }
