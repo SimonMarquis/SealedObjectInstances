@@ -186,11 +186,21 @@ internal class SealedObjectInstancesProcessor(private val environment: SymbolPro
             omittedReturnType
         }
         val instances = sealedInstances.map { CodeBlock.of("%T", it.toClassName()) }
-        val collectionBuilder = CodeBlock.of(
-            "%M(%L)",
-            annotation.rawType.builderMemberName(),
-            instances.joinToCode(),
-        )
+        if (annotation.collectionLiteral && !annotation.returnType && annotation.rawType != RawType.List) {
+            environment.logger.error(
+                message = "Cannot omit [returnType] when [collectionLiteral] is enabled for [${annotation.rawType}] (collection literals without an expected type default to List).",
+                symbol = sealed,
+            )
+        }
+        val collectionBuilder = if (annotation.collectionLiteral) {
+            CodeBlock.of("[%L]", instances.joinToCode())
+        } else {
+            CodeBlock.of(
+                "%M(%L)",
+                annotation.rawType.builderMemberName(),
+                instances.joinToCode(),
+            )
+        }
         val kdoc = CodeBlock.of(
             "@return [%T] of sealed object instances of type [%T].",
             rawClassName,
