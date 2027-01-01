@@ -51,6 +51,11 @@ annotation class SealedObjectInstances(
      * Generate the extension using the experimental Kotlin 2.5 `companion` modifier syntax. Requires the `-Xcompanion-blocks-and-extensions` compiler argument.
      */
     val companionExtension: Boolean = false,
+    /**
+     * Generate the collection using the experimental Kotlin `[]` collection literal syntax. Requires the `-Xcollection-literals` compiler argument.
+     * Combining with `returnType = false` is only supported for [RawType.List], since untyped collection literals default to `List`.
+     */
+    val collectionLiteral: Boolean = false,
 ) {
 
     enum class RawType(internal val kClass: KClass<*>, internal val builder: KFunction1<kotlin.Array<out Any>, Any>) {
@@ -73,6 +78,7 @@ internal data class SealedObjectInstancesDataClass(
     val fileName: String,
     val returnType: Boolean,
     val companionExtension: Boolean,
+    val collectionLiteral: Boolean,
 ) {
     companion object {
         internal fun SealedObjectInstances.toDataClass() = SealedObjectInstancesDataClass(
@@ -82,6 +88,7 @@ internal data class SealedObjectInstancesDataClass(
             fileName = fileName,
             returnType = returnType,
             companionExtension = companionExtension,
+            collectionLiteral = collectionLiteral,
         )
     }
 }

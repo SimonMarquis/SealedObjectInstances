@@ -198,6 +198,33 @@ This code will produce this extension:
 companion fun FeatureFlag.sealedObjectInstances(): Set<FeatureFlag>
 ```
 
+## Kotlin collection literals
+
+Kotlin 2.4+ introduces experimental [collection literals](https://kotlinlang.org/docs/whatsnew24.html#support-for-collection-literals) (`[...]`), gated behind the `-Xcollection-literals` free compiler argument:
+
+```kotlin
+kotlin {
+    compilerOptions {
+        freeCompilerArgs.add("-Xcollection-literals")
+    }
+}
+```
+
+Setting `collectionLiteral = true` generates the collection using bracket syntax:
+
+```kotlin
+@SealedObjectInstances(collectionLiteral = true)
+sealed class FeatureFlag { /*...*/ }
+```
+
+This code will produce:
+
+```kotlin
+fun KClass<FeatureFlag>.sealedObjectInstances(): Set<FeatureFlag> = [...]
+```
+
+Because untyped collection literals default to `List`, `returnType = false` with `collectionLiteral = true` is only supported for `RawType.List`.
+
 ## Known issues
 
 - Having multiple sealed classes/interfaces with the same name in the same package is currently not supported, and the KSP will fail. But this can be avoided by providing a custom generated `fileName` on the `SealedObjectInstances` annotation.
