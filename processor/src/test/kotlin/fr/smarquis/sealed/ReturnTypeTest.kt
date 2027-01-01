@@ -49,8 +49,14 @@ class ReturnTypeTest {
         assertEquals(
             // language=kotlin
             expected = """
-                /** @return [kotlin.collections.Set] of sealed object instances of type [MySealedClass]. */
-                public fun kotlin.reflect.KClass<MySealedClass>.sealedObjectInstances(): kotlin.collections.Set<MySealedClass> = setOf(MySealedClass.Object)
+                import kotlin.collections.Set
+                import kotlin.collections.setOf
+                import kotlin.reflect.KClass
+
+                /**
+                 * @return [Set] of sealed object instances of type [MySealedClass].
+                 */
+                public fun KClass<MySealedClass>.sealedObjectInstances(): Set<MySealedClass> = setOf(MySealedClass.Object)
 
             """.trimIndent(),
             actual = result.resolve("MySealedClass\$sealedObjectInstances.kt").readText(),
@@ -80,8 +86,13 @@ class ReturnTypeTest {
         assertEquals(
             // language=kotlin
             expected = """
-                /** @return [kotlin.collections.Set] of sealed object instances of type [MySealedClass]. */
-                public fun kotlin.reflect.KClass<MySealedClass>.sealedObjectInstances() = setOf(MySealedClass.Object)
+                import kotlin.collections.setOf
+                import kotlin.reflect.KClass
+
+                /**
+                 * @return [kotlin.collections.Set] of sealed object instances of type [MySealedClass].
+                 */
+                public fun KClass<MySealedClass>.sealedObjectInstances() = setOf(MySealedClass.Object)
 
             """.trimIndent(),
             actual = result.resolve("MySealedClass\$sealedObjectInstances.kt").readText(),

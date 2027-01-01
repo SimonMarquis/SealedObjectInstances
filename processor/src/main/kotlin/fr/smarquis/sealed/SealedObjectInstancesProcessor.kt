@@ -25,26 +25,46 @@ import com.google.devtools.ksp.processing.SymbolProcessorEnvironment
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.Modifier.SEALED
-import com.google.devtools.ksp.symbol.Variance
 import com.google.devtools.ksp.symbol.Variance.CONTRAVARIANT
 import com.google.devtools.ksp.symbol.Variance.COVARIANT
 import com.google.devtools.ksp.symbol.Variance.INVARIANT
-import com.google.devtools.ksp.symbol.Variance.STAR
 import com.google.devtools.ksp.symbol.Visibility.INTERNAL
 import com.google.devtools.ksp.symbol.Visibility.JAVA_PACKAGE
 import com.google.devtools.ksp.symbol.Visibility.LOCAL
 import com.google.devtools.ksp.symbol.Visibility.PRIVATE
 import com.google.devtools.ksp.symbol.Visibility.PROTECTED
 import com.google.devtools.ksp.symbol.Visibility.PUBLIC
+import com.squareup.kotlinpoet.ANY
+import com.squareup.kotlinpoet.ClassName
+import com.squareup.kotlinpoet.CodeBlock
+import com.squareup.kotlinpoet.ExperimentalKotlinPoetApi
+import com.squareup.kotlinpoet.FileSpec
+import com.squareup.kotlinpoet.FunSpec
+import com.squareup.kotlinpoet.KModifier
+import com.squareup.kotlinpoet.LambdaTypeName
+import com.squareup.kotlinpoet.MemberName
+import com.squareup.kotlinpoet.ParameterizedTypeName
+import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
+import com.squareup.kotlinpoet.STAR
+import com.squareup.kotlinpoet.TypeName
+import com.squareup.kotlinpoet.TypeVariableName
+import com.squareup.kotlinpoet.WildcardTypeName
+import com.squareup.kotlinpoet.asClassName
+import com.squareup.kotlinpoet.joinToCode
+import com.squareup.kotlinpoet.ksp.toClassName
+import com.squareup.kotlinpoet.ksp.toTypeName
+import com.squareup.kotlinpoet.ksp.toTypeParameterResolver
+import com.squareup.kotlinpoet.ksp.writeTo
+import fr.smarquis.sealed.SealedObjectInstances.RawType
 import fr.smarquis.sealed.SealedObjectInstances.Visibility
 import fr.smarquis.sealed.SealedObjectInstances.Visibility.Internal
 import fr.smarquis.sealed.SealedObjectInstances.Visibility.Private
 import fr.smarquis.sealed.SealedObjectInstances.Visibility.Public
 import fr.smarquis.sealed.SealedObjectInstances.Visibility.Unspecified
 import fr.smarquis.sealed.SealedObjectInstancesDataClass.Companion.toDataClass
-import java.io.OutputStreamWriter
 import kotlin.reflect.KClass
 import kotlin.text.Typography.ellipsis
+import com.google.devtools.ksp.symbol.Variance.STAR as KspStar
 
 internal class SealedObjectInstancesProcessor(private val environment: SymbolProcessorEnvironment) : SymbolProcessor {
 
@@ -90,27 +110,55 @@ internal class SealedObjectInstancesProcessor(private val environment: SymbolPro
             )
         }
 
-    private fun Map.Entry<KSClassDeclaration, List<SealedObjectInstances>>.process() = value
-        .groupBy { it.fileName.takeUnless(String::isBlank) }
-        .mapKeys { key.createNewFile(it.key) }
-        .forEach { (file, annotations) ->
-            file.writer().use {
-                it.appendHeader(key)
-                annotations.forEach { annotation ->
-                    it.appendMethod(key, annotation)
-                }
+    private fun Map.Entry<KSClassDeclaration, List<SealedObjectInstances>>.process() {
+        val sealedInstances = key.sealedObjectInstances()
+        val companion = key.companionOrNull()
+        val packageName = key.containingFile!!.packageName.asString()
+        val omittedReturnType = ClassName(packageName, OMITTED_RETURN_TYPE_NAME)
+        value.groupBy { it.fileName.takeUnless(String::isBlank) }
+            .forEach { (customFileName, annotations) ->
+                val fileName = customFileName ?: "${key.simpleName.asString()}\$sealedObjectInstances"
+                val fileSpec = FileSpec.builder(
+                    packageName = packageName,
+                    fileName = fileName,
+                ).apply {
+                    annotations.forEach { annotation ->
+                        buildFunctions(key, sealedInstances, companion, annotation, omittedReturnType)
+                            .forEach(::addFunction)
+                    }
+                }.build()
+                key.write(
+                    fileSpec = fileSpec,
+                    sealedInstances = sealedInstances,
+                    hasOmittedReturnType = annotations.any { !it.returnType },
+                )
             }
-        }
+    }
 
-    private fun KSClassDeclaration.createNewFile(fileName: String?) = runCatching {
-        environment.codeGenerator.createNewFile(
-            dependencies = Dependencies(
-                aggregating = true,
-                sources = sealedObjectInstances().map { it.containingFile!! }.plus(containingFile!!).toTypedArray(),
-            ),
-            packageName = containingFile!!.packageName.asString(),
-            fileName = fileName ?: "${simpleName.asString()}\$sealedObjectInstances",
+    private fun KSClassDeclaration.write(
+        fileSpec: FileSpec,
+        sealedInstances: Set<KSClassDeclaration>,
+        hasOmittedReturnType: Boolean,
+    ) = runCatching {
+        val dependencies = Dependencies(
+            aggregating = true,
+            sources = sealedInstances.map { it.containingFile!! }.plus(containingFile!!).toTypedArray(),
         )
+        if (hasOmittedReturnType) {
+            val content = buildString { fileSpec.writeTo(this) }
+                .replace(": $OMITTED_RETURN_TYPE_NAME", "")
+            check(!content.contains(OMITTED_RETURN_TYPE_NAME)) { "Failed to strip omitted return type placeholder." }
+            environment.codeGenerator.createNewFile(
+                dependencies = dependencies,
+                packageName = fileSpec.packageName,
+                fileName = fileSpec.name,
+            ).writer().use { it.write(content) }
+        } else {
+            fileSpec.writeTo(
+                codeGenerator = environment.codeGenerator,
+                dependencies = dependencies,
+            )
+        }
     }.onFailure {
         when (it) {
             is FileAlreadyExistsException -> environment.logger.error(
@@ -120,50 +168,71 @@ internal class SealedObjectInstancesProcessor(private val environment: SymbolPro
         }
     }.getOrThrow()
 
-    private fun OutputStreamWriter.appendHeader(klass: KSClassDeclaration) = apply {
-        val packageName = klass.containingFile!!.packageName.asString()
-        if (packageName.isNotBlank()) appendLine("package $packageName\n")
-    }
-
-    private fun OutputStreamWriter.appendMethod(sealed: KSClassDeclaration, annotation: SealedObjectInstances) {
+    private fun buildFunctions(
+        sealed: KSClassDeclaration,
+        sealedInstances: Set<KSClassDeclaration>,
+        companion: KSClassDeclaration?,
+        annotation: SealedObjectInstances,
+        omittedReturnType: ClassName,
+    ): List<FunSpec> {
         val visibility = sealed.getVisibility(annotation)
-        val sealedClassName = sealed.qualifiedName!!.asString()
-        val methodName = annotation.name.takeUnless(String::isEmpty)
-        val rawClassName = annotation.rawType.kClass.qualifiedName
-        val genericReturnType = sealed.genericsReturnTypes().orEmpty()
-        val returnType = if (annotation.returnType) ": $rawClassName<$sealedClassName$genericReturnType>" else ""
-        val collectionBuilder = sealed.sealedObjectInstances().joinToString(
-            prefix = annotation.rawType.builder.name + "(",
-            separator = ", ",
-            postfix = ")",
-        ) { it.qualifiedName!!.asString() }
+        val sealedClassName = sealed.toClassName()
+        val methodName = annotation.name.takeUnless(String::isEmpty) ?: return emptyList()
+        val rawClassName = annotation.rawType.kClass.asClassName()
+        val returnType = if (annotation.returnType) {
+            rawClassName.parameterizedBy(sealed.returnTypeName(sealedClassName))
+        } else {
+            // KotlinPoet's FunSpec always emits `: Unit` for expression bodies when no return type is set.
+            omittedReturnType
+        }
+        val instances = sealedInstances.map { CodeBlock.of("%T", it.toClassName()) }
+        val collectionBuilder = CodeBlock.of(
+            "%M(%L)",
+            annotation.rawType.builderMemberName(),
+            instances.joinToCode(),
+        )
+        val kdoc = CodeBlock.of(
+            "@return [%T] of sealed object instances of type [%T].",
+            rawClassName,
+            sealedClassName,
+        )
 
-        val companion = sealed.companionOrNull()
         val companionVisibility = companion?.let { maxOf(visibility, it.getVisibility(annotation)) } ?: visibility
         if (annotation.companionExtension) {
-            // language=kotlin ~ Companion extension (experimental syntax, requires -Xcompanion-blocks-and-extensions)
-            """
-            /** @return [$rawClassName] of sealed object instances of type [$sealedClassName]. */
-            ${companionVisibility.modifier()} companion fun $sealedClassName.$methodName()$returnType = $collectionBuilder
-            """.trimIndent().let(::appendLine)
-            return
+            // Companion extension (experimental syntax, requires -Xcompanion-blocks-and-extensions)
+            return listOf(
+                FunSpec.builder(methodName)
+                    .addKdoc(kdoc)
+                    .addModifiers(companionVisibility.toKModifier(), KModifier.COMPANION)
+                    .receiver(sealedClassName)
+                    .returns(returnType)
+                    .addCode("return %L", collectionBuilder)
+                    .build(),
+            )
         }
 
-        val genericReceiverType = sealed.genericsReceiverTypes().orEmpty()
-        val receiverType = "${KClass::class.qualifiedName}<$sealedClassName$genericReceiverType>"
-        // language=kotlin ~ Extension on the KClass
-        """
-        /** @return [$rawClassName] of sealed object instances of type [$sealedClassName]. */
-        ${visibility.modifier()} fun $receiverType.$methodName()$returnType = $collectionBuilder
-        """.trimIndent().let(::appendLine)
+        val kClassReceiver = KClass::class.asClassName().parameterizedBy(sealed.receiverTypeName(sealedClassName))
+        // Extension on the KClass
+        val kClassFun = FunSpec.builder(methodName)
+            .addKdoc(kdoc)
+            .addModifiers(visibility.toKModifier())
+            .receiver(kClassReceiver)
+            .returns(returnType)
+            .addCode("return %L", collectionBuilder)
+            .build()
 
-        if (companion != null) {
-            // language=kotlin ~ Extension on the companion object
-            """
-            /** @return [$rawClassName] of sealed object instances of type [$sealedClassName]. */
-            ${companionVisibility.modifier()} fun $sealedClassName.$companion.$methodName()$returnType = $sealedClassName::class.$methodName()
-            """.trimIndent().let(::appendLine)
-        }
+        if (companion == null) return listOf(kClassFun)
+
+        // Extension on the companion object
+        val companionFun = FunSpec.builder(methodName)
+            .addKdoc(kdoc)
+            .addModifiers(companionVisibility.toKModifier())
+            .receiver(companion.toClassName())
+            .returns(returnType)
+            .addCode("return %T::class.%N()", sealedClassName, methodName)
+            .build()
+
+        return listOf(kClassFun, companionFun)
     }
 
     /**
@@ -185,34 +254,95 @@ internal class SealedObjectInstancesProcessor(private val environment: SymbolPro
         }
     }.also { if (it == Private) environment.logger.error("Unsupported [private] visibility.", this) }
 
-    private fun Visibility.modifier() = when (this) {
-        Unspecified, Public -> "public"
-        Internal -> "internal"
-        Private -> "private"
+    private fun Visibility.toKModifier() = when (this) {
+        Unspecified, Public -> KModifier.PUBLIC
+        Internal -> KModifier.INTERNAL
+        Private -> KModifier.PRIVATE
     }
 
-    private fun KSClassDeclaration.generics(): List<Pair<Variance, String?>>? = typeParameters
-        .takeUnless { it.isEmpty() }
-        ?.map {
-            val bounds = it.bounds.toList()
-            when {
-                bounds.size > 1 -> TODO("Unsupported multi bounds type parameters!")
-                bounds.isEmpty() -> it.variance to null
-                else -> it.variance to bounds.single().resolve().declaration.qualifiedName!!.asString()
+    private fun RawType.builderMemberName() = when (this) {
+        RawType.Array -> MemberName("kotlin", "arrayOf")
+        RawType.List -> MemberName("kotlin.collections", "listOf")
+        RawType.Set -> MemberName("kotlin.collections", "setOf")
+    }
+
+    private fun KSClassDeclaration.receiverTypeName(className: ClassName): TypeName =
+        typeParameters.takeUnless { it.isEmpty() }
+            ?.let { className.parameterizedBy(List(it.size) { STAR }) }
+            ?: className
+
+    private fun KSClassDeclaration.returnTypeName(className: ClassName): TypeName {
+        if (typeParameters.isEmpty()) return className
+        val typeParamResolver = typeParameters.toTypeParameterResolver()
+        val typeParamNames = typeParameters.mapTo(mutableSetOf()) { it.name.asString() }
+        val projectedArgs = typeParameters.map { typeParam ->
+            val bounds = typeParam.bounds.toList()
+            val boundType = when (bounds.size) {
+                0 -> null
+                1 -> bounds.single().toTypeName(typeParamResolver).eraseTypeParameters(typeParamNames)
+                else -> null
+            }
+            if (boundType == null || boundType == STAR || boundType.copy(annotations = emptyList()) == ANY.copy(nullable = true)) {
+                STAR
+            } else {
+                when (typeParam.variance) {
+                    INVARIANT -> WildcardTypeName.producerOf(boundType)
+                    COVARIANT -> boundType
+                    CONTRAVARIANT, KspStar -> STAR
+                }
             }
         }
+        return className.parameterizedBy(projectedArgs)
+    }
 
-    private fun KSClassDeclaration.genericsReceiverTypes(): String? = generics()
-        ?.joinToString(prefix = "<", separator = ", ", postfix = ">") { "*" }
+    /**
+     * Replaces references to class-level type parameters (which are not in scope on the generated
+     * top-level extension function) so that the resulting bound is always denotable and satisfies
+     * Kotlin's upper-bound checks.
+     */
+    private fun TypeName.eraseTypeParameters(typeParamNames: Set<String>): TypeName = when (this) {
+        is TypeVariableName -> if (name in typeParamNames) STAR else this
 
-    private fun KSClassDeclaration.genericsReturnTypes(): String? = generics()
-        ?.joinToString(prefix = "<", separator = ", ", postfix = ">") { (variance, type) ->
-            if (type == null) return@joinToString "*"
-            when (variance) {
-                INVARIANT -> "out $type"
-                COVARIANT -> type
-                CONTRAVARIANT -> "*"
-                STAR -> TODO("Unsupported STAR variance!")
-            }
+        // Direct type-variable arguments (e.g. `Comparable<T>`, `MutableList<A>`) can safely become
+        // `*`. If a class-level type parameter appears nested inside another type argument (e.g.
+        // `MutableList<List<A>>`), neither `MutableList<*>` nor `MutableList<List<*>>` is guaranteed
+        // to be both a subtype of the substituted bound and a supertype of all instances, so the
+        // entire parameter must be star-projected.
+        is ParameterizedTypeName -> if (typeArguments.any { it !is TypeVariableName && it.containsTypeParameter(typeParamNames) }) {
+            STAR
+        } else {
+            copy(
+                typeArguments = typeArguments.map { arg ->
+                    if (arg.containsTypeParameter(typeParamNames)) STAR else arg
+                },
+            )
         }
+
+        is LambdaTypeName -> if (containsTypeParameter(typeParamNames)) STAR else this
+
+        is WildcardTypeName -> if (containsTypeParameter(typeParamNames)) STAR else this
+
+        else -> this
+    }
+
+    @OptIn(ExperimentalKotlinPoetApi::class)
+    private fun TypeName.containsTypeParameter(typeParamNames: Set<String>): Boolean = when (this) {
+        is TypeVariableName -> name in typeParamNames
+
+        is ParameterizedTypeName -> typeArguments.any { it.containsTypeParameter(typeParamNames) }
+
+        is LambdaTypeName -> receiver?.containsTypeParameter(typeParamNames) == true ||
+            parameters.any { it.type.containsTypeParameter(typeParamNames) } ||
+            returnType.containsTypeParameter(typeParamNames) ||
+            contextParameters.any { it.containsTypeParameter(typeParamNames) }
+
+        is WildcardTypeName -> inTypes.any { it.containsTypeParameter(typeParamNames) } ||
+            outTypes.any { it.containsTypeParameter(typeParamNames) }
+
+        else -> false
+    }
+
+    private companion object {
+        const val OMITTED_RETURN_TYPE_NAME = "__SOI_OMITTED_RETURN_TYPE__"
+    }
 }

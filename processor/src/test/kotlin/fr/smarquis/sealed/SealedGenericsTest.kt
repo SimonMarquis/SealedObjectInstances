@@ -29,7 +29,7 @@ class SealedGenericsTest {
     @Test
     fun `generic with one parameter`() = assertEquals(
         expected = setOf(SealedSingleGeneric.INSTANCE),
-        actual = SealedSingleGeneric::class.sealedObjectInstances() as Set<SealedSingleGeneric<out Any>>,
+        actual = SealedSingleGeneric::class.sealedObjectInstances() as Set<SealedSingleGeneric<*>>,
     )
 
     @SealedObjectInstances
@@ -40,7 +40,7 @@ class SealedGenericsTest {
     @Test
     fun `generic with multiple parameters`() = assertEquals(
         expected = setOf(SealedMultipleGenerics.INSTANCE),
-        actual = SealedMultipleGenerics::class.sealedObjectInstances() as Set<SealedMultipleGenerics<out Any, out Any, out Any>>,
+        actual = SealedMultipleGenerics::class.sealedObjectInstances() as Set<SealedMultipleGenerics<*, *, *>>,
     )
 
     @SealedObjectInstances
@@ -129,5 +129,94 @@ class SealedGenericsTest {
     fun `generic bounded contravariant`() = assertEquals(
         expected = setOf(SealedBoundedContravariantGeneric.INSTANCE),
         actual = SealedBoundedContravariantGeneric::class.sealedObjectInstances() as Set<SealedBoundedContravariantGeneric<*>>,
+    )
+
+    @SealedObjectInstances
+    sealed class SealedNullableGeneric<T> {
+        data object INSTANCE : SealedNullableGeneric<String?>()
+    }
+
+    @Test
+    fun `generic unbounded accepts nullable type argument`() = assertEquals(
+        expected = setOf(SealedNullableGeneric.INSTANCE),
+        actual = SealedNullableGeneric::class.sealedObjectInstances() as Set<SealedNullableGeneric<*>>,
+    )
+
+    @SealedObjectInstances
+    sealed class SealedAnyBoundedGeneric<T : Any> {
+        data object INSTANCE : SealedAnyBoundedGeneric<String>()
+    }
+
+    @Test
+    fun `generic bounded by Any`() = assertEquals(
+        expected = setOf(SealedAnyBoundedGeneric.INSTANCE),
+        actual = SealedAnyBoundedGeneric::class.sealedObjectInstances() as Set<SealedAnyBoundedGeneric<out Any>>,
+    )
+
+    @SealedObjectInstances
+    sealed class SealedNullableBoundedGeneric<T : Number?> {
+        data object INSTANCE : SealedNullableBoundedGeneric<Int?>()
+    }
+
+    @Test
+    fun `generic bounded by nullable type`() = assertEquals(
+        expected = setOf(SealedNullableBoundedGeneric.INSTANCE),
+        actual = SealedNullableBoundedGeneric::class.sealedObjectInstances() as Set<SealedNullableBoundedGeneric<out Number?>>,
+    )
+
+    @SealedObjectInstances
+    sealed class SealedParameterizedBoundGeneric<out T : List<Number>> {
+        data object INSTANCE : SealedParameterizedBoundGeneric<List<Int>>()
+    }
+
+    @Test
+    fun `generic with parameterized bound`() = assertEquals(
+        expected = setOf(SealedParameterizedBoundGeneric.INSTANCE),
+        actual = SealedParameterizedBoundGeneric::class.sealedObjectInstances() as Set<SealedParameterizedBoundGeneric<List<Number>>>,
+    )
+
+    @SealedObjectInstances
+    sealed class SealedRecursiveBoundGeneric<T : Comparable<T>> {
+        data object IntInstance : SealedRecursiveBoundGeneric<Int>()
+        data object StringInstance : SealedRecursiveBoundGeneric<String>()
+    }
+
+    @Test
+    fun `generic with recursive bound`() = assertEquals(
+        expected = setOf(SealedRecursiveBoundGeneric.IntInstance, SealedRecursiveBoundGeneric.StringInstance),
+        actual = SealedRecursiveBoundGeneric::class.sealedObjectInstances() as Set<SealedRecursiveBoundGeneric<out Comparable<*>>>,
+    )
+
+    @SealedObjectInstances
+    sealed class SealedCrossParamBoundGeneric<A : Number, B : A> {
+        data object INSTANCE : SealedCrossParamBoundGeneric<Number, Int>()
+    }
+
+    @Test
+    fun `generic with cross-parameter bound`() = assertEquals(
+        expected = setOf(SealedCrossParamBoundGeneric.INSTANCE),
+        actual = SealedCrossParamBoundGeneric::class.sealedObjectInstances() as Set<SealedCrossParamBoundGeneric<out Number, *>>,
+    )
+
+    @SealedObjectInstances
+    sealed class SealedMultiBoundGeneric<T> where T : Comparable<T>, T : CharSequence {
+        data object INSTANCE : SealedMultiBoundGeneric<String>()
+    }
+
+    @Test
+    fun `generic with multiple bounds`() = assertEquals(
+        expected = setOf(SealedMultiBoundGeneric.INSTANCE),
+        actual = SealedMultiBoundGeneric::class.sealedObjectInstances() as Set<SealedMultiBoundGeneric<*>>,
+    )
+
+    @SealedObjectInstances
+    sealed class SealedNestedInvariantBoundGeneric<A, B : MutableList<List<A>>> {
+        data object INSTANCE : SealedNestedInvariantBoundGeneric<Int, MutableList<List<Int>>>()
+    }
+
+    @Test
+    fun `generic with nested invariant bound referencing another type parameter`() = assertEquals(
+        expected = setOf(SealedNestedInvariantBoundGeneric.INSTANCE),
+        actual = SealedNestedInvariantBoundGeneric::class.sealedObjectInstances() as Set<SealedNestedInvariantBoundGeneric<*, *>>,
     )
 }

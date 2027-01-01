@@ -151,6 +151,7 @@ dependencies {
     nmcpAggregation(project)
     compileOnly(libs.ksp.api)
     compileOnly(libs.kotlin.reflect)
+    implementation(libs.kotlinpoet.ksp)
     kspTest(projects.processor)
     testRuntimeOnly(libs.junit.runtime)
     testImplementation(libs.ksp.api)
