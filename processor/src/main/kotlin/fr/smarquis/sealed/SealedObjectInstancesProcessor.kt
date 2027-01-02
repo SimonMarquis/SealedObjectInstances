@@ -178,7 +178,7 @@ internal class SealedObjectInstancesProcessor(private val environment: SymbolPro
         val visibility = sealed.getVisibility(annotation)
         val sealedClassName = sealed.toClassName()
         val methodName = annotation.name.takeUnless(String::isEmpty) ?: return emptyList()
-        val rawClassName = annotation.rawType.kClass.asClassName()
+        val rawClassName = annotation.rawType.className()
         val returnType = if (annotation.returnType) {
             rawClassName.parameterizedBy(sealed.returnTypeName(sealedClassName))
         } else {
@@ -268,6 +268,12 @@ internal class SealedObjectInstancesProcessor(private val environment: SymbolPro
         Unspecified, Public -> KModifier.PUBLIC
         Internal -> KModifier.INTERNAL
         Private -> KModifier.PRIVATE
+    }
+
+    private fun RawType.className() = when (this) {
+        RawType.Array -> Array::class.asClassName()
+        RawType.List -> List::class.asClassName()
+        RawType.Set -> Set::class.asClassName()
     }
 
     private fun RawType.builderMemberName() = when (this) {

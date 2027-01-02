@@ -76,9 +76,12 @@ Then add the library dependencies: [![CentralPortal](https://img.shields.io/mave
 ```kotlin
 dependencies {
     implementation("fr.smarquis.sealed:sealed-object-instances:<latest-version>")
-    ksp("fr.smarquis.sealed:sealed-object-instances:<latest-version>")
+    ksp("fr.smarquis.sealed:sealed-object-instances-ksp:<latest-version>")
 }
 ```
+
+> [!IMPORTANT]
+> **Migrating from `1.x` to `2.0.0`:** the KSP processor is now published separately as `sealed-object-instances-ksp` so that `sealed-object-instances` stays free of KotlinPoet and `kotlin-reflect` on consumer runtime classpaths (only `kotlin-stdlib` is required at runtime; `reflectSealedObjectInstances()` still expects `kotlin-reflect` if called). Update your `ksp(...)` dependency to `fr.smarquis.sealed:sealed-object-instances-ksp:<version>`.
 
 <details><summary>🐙 GitHub Packages</summary>
 
@@ -102,7 +105,7 @@ repositories {
 
 dependencies {
     implementation("fr.smarquis.sealed:sealed-object-instances:<latest-version>")
-    ksp("fr.smarquis.sealed:sealed-object-instances:<latest-version>")
+    ksp("fr.smarquis.sealed:sealed-object-instances-ksp:<latest-version>")
 }
 ```
 

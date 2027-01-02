@@ -19,7 +19,7 @@ plugins {
 }
 
 dependencies {
-    implementation(projects.processor)
+    implementation(projects.runtime)
     ksp(projects.processor)
     testImplementation(libs.kotlin.test)
 }

@@ -32,6 +32,7 @@ plugins {
 }
 
 rootProject.name = "sealed-object-instances"
+include("runtime")
 include("processor")
 include("app")
 include("multiplatform")
