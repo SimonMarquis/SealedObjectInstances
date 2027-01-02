@@ -21,8 +21,7 @@ plugins {
     id("spotless-convention")
     alias(libs.plugins.dokka)
     alias(libs.plugins.dokka.javadoc)
-    alias(libs.plugins.nmcp)
-    alias(libs.plugins.nmcp.aggregation)
+    id("com.gradleup.nmcp")
     `maven-publish`
     signing
 }
@@ -52,12 +51,12 @@ val sourcesJar = tasks.register("sourcesJar", Jar::class) {
 }
 
 dokka {
-    moduleName.set("SealedObjectInstances")
+    moduleName.set("SealedObjectInstances KSP")
     dokkaPublications.html {
-        outputDirectory.fileValue(rootDir.resolve("build/dokka"))
+        outputDirectory.fileValue(layout.buildDirectory.dir("dokka").get().asFile)
     }
     dokkaPublications.javadoc {
-        outputDirectory.fileValue(rootDir.resolve("build/javadoc"))
+        outputDirectory.fileValue(layout.buildDirectory.dir("javadoc").get().asFile)
     }
 }
 
@@ -90,14 +89,14 @@ publishing {
         }
     }
     publications {
-        register<MavenPublication>("SealedObjectInstances") {
-            artifactId = project.property("artifactId") as String
+        register<MavenPublication>("SealedObjectInstancesKsp") {
+            artifactId = "${project.property("artifactId")}-ksp"
             from(components.named("kotlin").get())
             artifact(sourcesJar)
             artifact(dokkaJavadocJar)
             artifact(dokkaHtmlJar)
             pom {
-                name = "SealedObjectInstances"
+                name = "SealedObjectInstances KSP"
                 description = "A Kotlin Symbol Processor to list sealed object instances."
                 url = "https://github.com/SimonMarquis/SealedObjectInstances"
                 licenses {
@@ -130,27 +129,9 @@ signing {
     isRequired = true
 }
 
-nmcpAggregation {
-    centralPortal {
-        username = System.getenv("CENTRAL_PORTAL_USERNAME")
-        password = System.getenv("CENTRAL_PORTAL_PASSWORD")
-        publishingType = "AUTOMATIC"
-    }
-}
-
-val isSnapshotVersion = version.toString().endsWith("-SNAPSHOT")
-tasks.publish.configure {
-    if (isSnapshotVersion) {
-        dependsOn("publishAggregationToCentralSnapshots")
-    } else {
-        dependsOn("publishAggregationToCentralPortal")
-    }
-}
-
 dependencies {
-    nmcpAggregation(project)
+    api(projects.runtime)
     compileOnly(libs.ksp.api)
-    compileOnly(libs.kotlin.reflect)
     implementation(libs.kotlinpoet.ksp)
     kspTest(projects.processor)
     testRuntimeOnly(libs.junit.runtime)

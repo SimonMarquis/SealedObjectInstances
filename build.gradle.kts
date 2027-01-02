@@ -17,4 +17,29 @@ plugins {
     id("spotless-convention")
     alias(libs.plugins.jvm) apply false
     alias(libs.plugins.ksp) apply false
+    alias(libs.plugins.nmcp.aggregation)
+}
+
+nmcpAggregation {
+    centralPortal {
+        username = System.getenv("CENTRAL_PORTAL_USERNAME")
+        password = System.getenv("CENTRAL_PORTAL_PASSWORD")
+        publishingType = "AUTOMATIC"
+    }
+}
+
+dependencies {
+    nmcpAggregation(projects.runtime)
+    nmcpAggregation(projects.processor)
+}
+
+val isSnapshotVersion = version.toString().endsWith("-SNAPSHOT")
+tasks.register("publish") {
+    group = "publishing"
+    description = "Publishes both runtime and processor artifacts to Central Portal."
+    if (isSnapshotVersion) {
+        dependsOn("publishAggregationToCentralSnapshots")
+    } else {
+        dependsOn("publishAggregationToCentralPortal")
+    }
 }

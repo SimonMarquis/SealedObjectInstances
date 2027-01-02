@@ -24,7 +24,7 @@ kotlin {
     sourceSets {
         commonMain {
             dependencies {
-                implementation(projects.processor)
+                implementation(projects.runtime)
             }
         }
 
